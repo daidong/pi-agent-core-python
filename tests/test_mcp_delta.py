@@ -99,7 +99,7 @@ async def test_codex_sampling_respects_host_output_budget(limit, supported):
     import json
     import httpx
     from pi_python.providers import HTTPTransport, OpenAICodexProvider
-    from tests.test_cache_sessions import TOKEN, reply
+    from test_cache_sessions import TOKEN, reply
 
     sent = []
 
