@@ -20,16 +20,23 @@ uv run python scripts/linux_verify.py
 
 ## Pi v1.10.0 请求字段复现
 
-保留原始 v1.4.0 输出和 v1.5.2 effort 对照。`provider-1.10-probe.mjs` 用官方发布包处理同一批具名输入，在 `onPayload` 截获请求并停止，不发送网络请求。`scripts/provider_conformance.py` 只在记录的字段路径上使用新的观测值，其余内容仍与原参照比较。当前输入覆盖显式 Codex 输出上限以及 Anthropic 初始与动态工具的 `additionalProperties`；`$schema` 另由 Python 回归测试覆盖。
+保留原始 v1.4.0 输出和 v1.5.2 effort 对照。`provider-1.10-probe.mjs` 用官方发布包处理同一批具名输入，在 `onPayload` 截获请求并停止，不发送网络请求。`scripts/provider_conformance.py` 只在记录的字段路径上使用新的观测值，其余内容仍与原参照比较。当前输入覆盖显式 Codex 输出上限、第三方 Chat Completions 的指令角色以及 Anthropic 初始与动态工具的 `additionalProperties`；`$schema` 另由 Python 回归测试覆盖。
 
 ```sh
 tmp=$(mktemp -d)
 npm install --prefix "$tmp" --ignore-scripts @earendil-works/pi-ai@1.10.0
 node reference/provider-1.10-probe.mjs "$tmp/node_modules/@earendil-works/pi-ai" > "$tmp/fields.json"
 diff -u compat/provider-1.10-fields.json "$tmp/fields.json"
+node reference/cache-1.10-probe.mjs "$tmp/node_modules/@earendil-works/pi-ai" > "$tmp/cache.json"
+diff -u compat/cache-1.10.json "$tmp/cache.json"
+npm pack --ignore-scripts --pack-destination "$tmp" @earendil-works/pi-ai@1.10.0
+uv run python scripts/merge_catalog_1_10.py "$tmp/earendil-works-pi-ai-1.10.0.tgz" > "$tmp/models.json"
+diff -u src/pi_python/data/models.json "$tmp/models.json"
 ```
 
 发布包 integrity：`sha512-hLqgzg3X5kNHgNAHo38LX/er0U3nDpsoO/bWRpGu79LcHzXv95oN1kuGx3xJBBIOu4TdEWhbZ0os2Bz7DEon8g==`。Node 仅用于开发对照。
+
+`cache-1.10-probe.mjs` 使用发布包和模拟 WebSocket，在旧工具循环输入上用 `gpt-6.1-terra` 比较四轮：初始 high、修改输出限额、切换 low、改变温度触发完整重放并切到 off。`scripts/websocket_conformance.py` 保留两组原 v1.4.0 实测，另对照这四帧（仍仅排除 `stream`）、连接序号和停止原因。探针还拦截 Responses 请求头和 OAuth 工具声明，由 `tests/test_provider_followup.py` 比较，不访问真实账户。模型重建需本地已有 v0.12.1 提交对象；脚本校验 tarball 摘要后增量合并，不重新生成旧目录，不删除记录。新增 Codex URL 补 `/codex` 以适配 Python 的路径拼接。
 
 ## 比较规则
 
@@ -76,4 +83,4 @@ uv run python scripts/plugin_conformance.py
 
 核心基线仍为 v1.0.0，未宣称完整升级 core 到 v1.4.0。Provider、WebSocket 与插件差分通过 `register-followup.mjs` 使用 v1.4.0 / `4a080252f06caf63a525d7873c5d94d3c23887e0`；运行前校验 `followup/source-manifest.json`。`bootstrap_followup_reference.py` 校验固定源码归档 SHA-256、npm 发布包 SHA-512 和所用源文件摘要，再安装固定依赖及构建 telemetry；它不修改旧基线。`pi-followup/` 不入库。
 
-恢复分类器另用 `followup/retry.ts`（v1.4.0）及 `followup/overflow.ts`（固定 main 提交），原样源码及摘要见 `followup/manifest.json`。`scripts/recovery_conformance.py` 运行真实来源，写出共享 55 例的结果。模型目录来自 npm v1.4.0 的固定发布包，不能用浮动在线目录替换。来源、兼容性迁移及未跟进事项见 [跟进说明](../docs/UPSTREAM_FOLLOWUP.md)。
+恢复分类器另用 `followup/retry.ts`（v1.4.0）及 `followup/overflow.ts`（固定 main 提交），原样源码及摘要见 `followup/manifest.json`。`scripts/recovery_conformance.py` 运行真实来源，写出共享 55 例的结果。模型目录以 npm v1.4.0 发布包为基线，按上文选择性合并固定 v1.10.0 的聊天模型，不能用浮动在线目录替换。来源、兼容性迁移及未跟进事项见 [跟进说明](../docs/UPSTREAM_FOLLOWUP.md)。

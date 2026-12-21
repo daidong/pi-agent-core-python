@@ -145,8 +145,10 @@ class AnthropicProvider(RemoteProvider):
             }
         )
 
+        map_names = oauth and options.get("claude_code_tool_names") is not False
+
         def tool_name(name: str) -> str:
-            return _CC.get(name.lower(), name) if oauth else name
+            return _CC.get(name.lower(), name) if map_names else name
 
         def declarations(
             tools: list[ToolDeclaration], cached: dict[str, Any] | None
@@ -620,7 +622,7 @@ class AnthropicProvider(RemoteProvider):
                         blocks[index] = ToolCall(
                             block["id"],
                             names.get(block["name"].lower(), block["name"])
-                            if oauth
+                            if oauth and request.options.get("claude_code_tool_names") is not False
                             else block["name"],
                             block.get("input", {}),
                         )

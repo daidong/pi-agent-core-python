@@ -28,6 +28,23 @@
     },
     "codex-request-tools-image.json": {
       "/request/body/max_output_tokens": 512
+    },
+    "completions-format-baseten.json": {
+      "/request/body/messages/0/role": "system"
+    },
+    "completions-format-string-thinking.json": {
+      "/request/body/messages/0/role": "system"
+    },
+    "completions-midconvo-tools.json": {
+      "/request/body/messages/0/role": "system",
+      "/request/body/messages/2/role": "system",
+      "/request/body/messages/3/role": "system"
+    },
+    "completions-openrouter.json": {
+      "/request/body/messages/0/role": "system"
+    },
+    "completions-request-replay.json": {
+      "/request/body/messages/0/role": "system"
     }
   }
 }

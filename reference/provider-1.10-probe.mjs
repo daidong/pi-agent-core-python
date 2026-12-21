@@ -25,12 +25,15 @@ for (const file of [
   'session-anthropic-collapse-budget.json', 'session-anthropic-native-tools.json',
   'session-anthropic-oauth-effort.json', 'session-anthropic-redefinition.json',
   'session-anthropic-thinking-off.json', 'codex-request-tools-image.json',
+  'completions-format-baseten.json', 'completions-format-string-thinking.json',
+  'completions-midconvo-tools.json', 'completions-openrouter.json', 'completions-request-replay.json',
 ]) {
   const f = JSON.parse(readFileSync(new URL(`../compat/provider-fixtures/${file}`, import.meta.url)));
-  const api = f.provider === 'anthropic' ? 'anthropic-messages' : 'openai-codex-responses';
+  const api = f.provider === 'anthropic' ? 'anthropic-messages' :
+    f.provider === 'openai-completions' ? f.provider : 'openai-codex-responses';
   const model = {id:'test-model', name:'Test', api, provider:f.provider, reasoning:true,
     input:['text','image'], maxTokens:4096, contextWindow:100000,
-    cost:{input:0, output:0, cacheRead:0, cacheWrite:0}, ...f.model, baseUrl:'https://fixture.test'};
+    cost:{input:0, output:0, cacheRead:0, cacheWrite:0}, ...f.model, baseUrl:f.base_url ?? 'https://fixture.test'};
   const mod = await import(pathToFileURL(resolve(pkg, `dist/api/${api}.js`)));
   const stream = f.entry === 'simple' ? mod.streamSimple : mod.stream;
   let body;
@@ -42,6 +45,11 @@ for (const file of [
   if (!body) throw Error(`${file}: ${result.errorMessage}`);
   const fields = {};
   if (f.provider === 'anthropic') collectSchemas(body, '/request/body', fields);
+  else if (api === 'openai-completions') {
+    body.messages.forEach(({role}, i) => {
+      if (role === 'system' || role === 'developer') fields[`/request/body/messages/${i}/role`] = role;
+    });
+  }
   else if (body.max_output_tokens !== undefined) fields['/request/body/max_output_tokens'] = body.max_output_tokens;
   if (!Object.keys(fields).length) throw Error(`Missing fields: ${file}`);
   requests[file] = fields;

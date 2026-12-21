@@ -5,7 +5,7 @@ import json
 import pytest
 
 from pi_python import *
-from pi_python.providers import HTTPTransport, OpenAICodexProvider
+from pi_python.providers import HTTPTransport, OpenAICodexProvider, OpenAIProvider
 
 CLAIMS = {"https://api.openai.com/auth": {"chatgpt_account_id": "account"}}
 TOKEN = "x." + base64.urlsafe_b64encode(json.dumps(CLAIMS).encode()).decode().rstrip("=") + ".y"
@@ -204,6 +204,46 @@ async def test_changed_options_or_missing_response_state_resend_full_context():
     assert transport.stats["websocket_retries"] == 1
 
 
+@pytest.mark.parametrize("new_limit", [16, 2048, None])
+async def test_continuation_keeps_current_output_limit(new_limit):
+    async with Server(lambda n, r: text_turn(str(n))) as server, HTTPTransport() as transport:
+        bot = agent(server, transport, max_tokens=512)
+        await bot.prompt("one")
+        options = {"transport": "websocket-cached", "session_id": "session"}
+        if new_limit is not None:
+            options["max_tokens"] = new_limit
+        bot.update_config(AgentConfigUpdate(options=options))
+        await bot.prompt("two")
+        bot.update_config(AgentConfigUpdate(options={**options, "temperature": 0.1}))
+        await bot.prompt("three")
+    first, second, third = [b for _, b in server.requests]
+    assert first["max_output_tokens"] == 512
+    assert second["previous_response_id"] == "1" and len(second["input"]) == 1
+    assert second.get("max_output_tokens") == new_limit
+    assert "previous_response_id" not in third
+
+
+@pytest.mark.parametrize(
+    "provider_cls,age,expected",
+    [(OpenAICodexProvider, None, 2), (OpenAICodexProvider, 3300, 1), (OpenAIProvider, None, 1)],
+)
+async def test_only_default_codex_cached_sockets_retire_at_45_minutes(provider_cls, age, expected):
+    options = {} if age is None else {"websocket_max_age": age}
+    async with (
+        Server(lambda n, r: text_turn(str(n))) as server,
+        HTTPTransport(**options) as transport,
+    ):
+        provider = provider_cls(api_key=TOKEN, base_url=server.url, transport=transport)
+        bot = Agent(provider=provider, model="gpt-6.1-sol", session_id="test", transport="auto")
+        for minute in [*range(0, 45, 4), 45]:
+            transport._clock = lambda: minute * 60
+            assert (await bot.prompt("go")).status == "completed"
+        assert server.requests[-2][0] == 1
+        assert server.connections == expected
+        if expected == 2:
+            assert "previous_response_id" not in server.requests[-1][1]
+
+
 async def test_connection_limit_before_output_retries_once():
     def script(n, request):
         if n in {1, 2}:
@@ -232,7 +272,7 @@ async def test_idle_aged_or_closed_sockets_are_replaced_before_reuse():
         await bot.prompt("two")
         now[0] += 5 * 60  # idle for five minutes
         await bot.prompt("three")
-        for _ in range(12):  # active, but the connection reaches 55 minutes
+        for _ in range(12):  # active, but the connection passes the Codex age limit
             now[0] += 4.9 * 60
             await bot.prompt("busy")
         await transport.aclose()

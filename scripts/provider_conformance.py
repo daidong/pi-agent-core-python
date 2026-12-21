@@ -267,6 +267,15 @@ async def main():
             for pointer, value in fields.items():
                 if not (
                     pointer == "/request/body/max_output_tokens"
+                    or (
+                        chat
+                        and pointer
+                        in {
+                            "/request/body/messages/0/role",
+                            "/request/body/messages/2/role",
+                            "/request/body/messages/3/role",
+                        }
+                    )
                     or pointer.endswith(
                         ("/input_schema/additionalProperties", "/input_schema/$schema")
                     )

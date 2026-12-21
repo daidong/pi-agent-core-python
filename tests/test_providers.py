@@ -349,7 +349,12 @@ async def test_openai_subscription_uses_correct_endpoint(kind):
     )
     if kind == "codex":
         assert captured[0].headers["chatgpt-account-id"] == "account-fixture"
-        assert json.loads(captured[0].content)["instructions"] == "You are a helpful assistant."
+        body = json.loads(captured[0].content)
+        assert "instructions" not in body
+        assert body["input"][0] == {"role": "developer", "content": "You are a helpful assistant."}
+    else:
+        assert "session-id" not in captured[0].headers
+        assert captured[0].headers["x-client-request-id"] == "session"
 
 
 async def test_sse_framing_unicode_comments_crlf_and_multiline():

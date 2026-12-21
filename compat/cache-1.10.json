@@ -1,0 +1,377 @@
+{
+  "source": "@earendil-works/pi-ai@1.10.0",
+  "model": "gpt-6.1-terra",
+  "settings": [
+    {
+      "maxTokens": 512,
+      "reasoning": "high"
+    },
+    {
+      "maxTokens": 256,
+      "reasoning": "high"
+    },
+    {
+      "maxTokens": 256,
+      "reasoning": "low"
+    },
+    {
+      "maxTokens": 512,
+      "reasoning": "off",
+      "temperature": 0.1
+    }
+  ],
+  "extra": [
+    {
+      "role": "user",
+      "content": "replay",
+      "timestamp": 8
+    }
+  ],
+  "websocket": {
+    "sent": [
+      {
+        "connection": 1,
+        "body": {
+          "type": "response.create",
+          "model": "gpt-6.1-terra",
+          "store": false,
+          "stream": true,
+          "input": [
+            {
+              "type": "additional_tools",
+              "role": "developer",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "add",
+                  "description": "Add",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "a": {
+                        "type": "integer"
+                      },
+                      "b": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "a",
+                      "b"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "strict": null
+                }
+              ]
+            },
+            {
+              "role": "developer",
+              "content": "Use the tool."
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "add 2 and 3"
+                }
+              ]
+            }
+          ],
+          "text": {
+            "verbosity": "low"
+          },
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "prompt_cache_key": "ws-session",
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "max_output_tokens": 512,
+          "reasoning": {
+            "effort": "high",
+            "summary": "auto"
+          }
+        }
+      },
+      {
+        "connection": 1,
+        "body": {
+          "type": "response.create",
+          "model": "gpt-6.1-terra",
+          "store": false,
+          "stream": true,
+          "input": [
+            {
+              "type": "function_call_output",
+              "call_id": "call_1",
+              "output": "5"
+            }
+          ],
+          "text": {
+            "verbosity": "low"
+          },
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "prompt_cache_key": "ws-session",
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "max_output_tokens": 256,
+          "reasoning": {
+            "effort": "high",
+            "summary": "auto"
+          },
+          "previous_response_id": "resp_1"
+        }
+      },
+      {
+        "connection": 1,
+        "body": {
+          "type": "response.create",
+          "model": "gpt-6.1-terra",
+          "store": false,
+          "stream": true,
+          "input": [
+            {
+              "role": "developer",
+              "content": "This is an incremental tools update. Previously declared tools remain available unless explicitly marked unavailable. A tool declared again here is available again, and its latest definition replaces the earlier one."
+            },
+            {
+              "type": "additional_tools",
+              "role": "developer",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "late_tool",
+                  "description": "late_tool tool",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  },
+                  "strict": null
+                }
+              ]
+            },
+            {
+              "role": "developer",
+              "content": "updated guidance"
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "again"
+                }
+              ]
+            },
+            {
+              "type": "configuration_update",
+              "reasoning": {
+                "effort": "low"
+              }
+            }
+          ],
+          "text": {
+            "verbosity": "low"
+          },
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "prompt_cache_key": "ws-session",
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "max_output_tokens": 256,
+          "reasoning": {
+            "effort": "high",
+            "summary": "auto"
+          },
+          "previous_response_id": "resp_2"
+        }
+      },
+      {
+        "connection": 1,
+        "body": {
+          "type": "response.create",
+          "model": "gpt-6.1-terra",
+          "store": false,
+          "stream": true,
+          "input": [
+            {
+              "type": "additional_tools",
+              "role": "developer",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "add",
+                  "description": "Add",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "a": {
+                        "type": "integer"
+                      },
+                      "b": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "a",
+                      "b"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "strict": null
+                }
+              ]
+            },
+            {
+              "role": "developer",
+              "content": "Use the tool."
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "add 2 and 3"
+                }
+              ]
+            },
+            {
+              "type": "function_call",
+              "id": "fc_1",
+              "call_id": "call_1",
+              "name": "add",
+              "status": "completed",
+              "arguments": "{\"a\":2,\"b\":3}"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_1",
+              "output": "5"
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "5",
+                  "annotations": []
+                }
+              ],
+              "status": "completed",
+              "id": "msg_resp_2"
+            },
+            {
+              "role": "developer",
+              "content": "This is an incremental tools update. Previously declared tools remain available unless explicitly marked unavailable. A tool declared again here is available again, and its latest definition replaces the earlier one."
+            },
+            {
+              "type": "additional_tools",
+              "role": "developer",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "late_tool",
+                  "description": "late_tool tool",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  },
+                  "strict": null
+                }
+              ]
+            },
+            {
+              "role": "developer",
+              "content": "updated guidance"
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "again"
+                }
+              ]
+            },
+            {
+              "type": "configuration_update",
+              "reasoning": {
+                "effort": "low"
+              }
+            },
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "5",
+                  "annotations": []
+                }
+              ],
+              "status": "completed",
+              "id": "msg_resp_3"
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "replay"
+                }
+              ]
+            },
+            {
+              "type": "configuration_update",
+              "reasoning": {
+                "effort": "none"
+              }
+            }
+          ],
+          "text": {
+            "verbosity": "low"
+          },
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "prompt_cache_key": "ws-session",
+          "tool_choice": "auto",
+          "parallel_tool_calls": true,
+          "max_output_tokens": 512,
+          "temperature": 0.1,
+          "reasoning": {
+            "effort": "high",
+            "summary": "auto"
+          }
+        }
+      }
+    ],
+    "stops": [
+      "tool_use",
+      "stop",
+      "stop",
+      "stop"
+    ]
+  },
+  "affinity": {
+    "api.openai.com": {
+      "session-id": "id",
+      "x-client-request-id": "id"
+    },
+    "openrouter.ai": {
+      "x-session-id": "id"
+    }
+  },
+  "names": {
+    "true": "Bash",
+    "false": "bash"
+  }
+}

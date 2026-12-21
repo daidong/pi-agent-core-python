@@ -10,7 +10,7 @@ PyPI 上的 `pi-agent-core` 是另一个独立项目，移植的是 2026 年初 
 日常研究继续使用 `pi_python.Agent` 和 `@tool`。同一个包内新增 `pi_python.core`，用于跟随官方的钩子、事件及低层合同；两者共用引擎。见[入口选择与迁移](docs/zh/CORE_AND_RESEARCH.md)。
 需要扩展能力时，按 [插件开发流程与完整示例](docs/zh/PLUGIN_DEVELOPMENT.md) 实现、打包和验证。
 
-**升级到 [0.12.1](docs/releases/0.12.1.md) 前**，请核对 Codex 输出上限、工具声明和 OpenRouter 错误处理。相对 0.12.0，Agent 接口和历史格式不变。从更早系列升级时，请先查看 [0.12.0 迁移说明](docs/releases/0.12.0.md) 中关于耗时字段、历史格式和共用 Provider 配置的变化。
+**升级到 [0.13.0](docs/releases/0.13.0.md) 前**，请核对 Codex 历史重放、会话请求头、网关消息角色和费用估算。目录新增 16 条记录，保留所有旧 ID。相对 0.12.1，Agent 接口和历史格式不变。从更早版本升级时，另请查看 [0.12.1 请求变化](docs/releases/0.12.1.md) 和 [0.12.0 迁移说明](docs/releases/0.12.0.md)。
 
 ## 安装
 

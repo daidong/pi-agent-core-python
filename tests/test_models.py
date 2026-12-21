@@ -6,7 +6,7 @@ from pi_python.providers import AnthropicProvider, OpenAIProvider, DeepSeekProvi
 
 def test_model_catalog_provenance_copies_registration_and_thinking_clamp():
     catalog = ModelCatalog.bundled()
-    assert len(catalog.list()) == 68
+    assert len(catalog.list()) == 84
     model = catalog.get("openai", "gpt-5.4-mini")
     assert model and model.clamp_thinking_level("minimal") == "low"
     assert model.clamp_thinking_level("max") == "xhigh"
@@ -17,6 +17,39 @@ def test_model_catalog_provenance_copies_registration_and_thinking_clamp():
         catalog.register(model)
     assert "snapshot" in catalog.provenance["source"]
     assert model.estimate_cost({"input": 1_000_000})["input"] == model.cost["input"]
+
+
+def test_catalog_additions_are_per_provider_and_keep_legacy_routes():
+    catalog = ModelCatalog.bundled()
+    assert [len(catalog.list(p)) for p in ("anthropic", "openai", "openai-codex", "deepseek")] == [
+        18,
+        53,
+        11,
+        2,
+    ]
+    for model in ("gpt-6.1-terra", "gpt-6.2-sol"):
+        assert catalog.get("openai-codex", model).context_window == 500000
+        assert catalog.get("openai", model).context_window == 272000
+    assert catalog.get("anthropic", "claude-fable-5-2").context_window == 1000000
+    assert catalog.get("anthropic", "claude-sonnet-4-5-20250929")
+    assert catalog.get("openai", "o1-pro")
+    assert (
+        catalog.get("openai", "gpt-daybreak-blue-latest").estimate_cost(
+            {"input": 1000000, "output": 1000000}
+        )["total"]
+        == 35
+    )
+    for name in ("gpt-5.4", "gpt-5.4-mini", "gpt-5.4-pro", "gpt-5.5"):
+        flags = catalog.get("openai", name).compat
+        assert flags["supportsToolSearch"] and flags["supportsAdditionalTools"]
+    for name in ("deepseek-flash", "deepseek-v4-pro"):
+        assert catalog.get("deepseek", name).api == "openai-responses"
+    request = ModelRequest(
+        [UserMessage("go")],
+        model="claude-sonnet-5",
+        options={"temperature": 0.3, "reasoning": "off"},
+    )
+    assert "temperature" not in AnthropicProvider(api_key="fixture").build_request(request)
 
 
 def test_known_capabilities_validate_and_unknown_models_need_a_record():

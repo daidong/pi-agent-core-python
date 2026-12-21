@@ -2554,7 +2554,7 @@
             "model": "baseten-model",
             "messages": [
               {
-                "role": "developer",
+                "role": "system",
                 "content": "sys"
               },
               {
@@ -2669,6 +2669,9 @@
           "raw_stop_reason": "stop"
         }
       },
+      "v1.10.0_fields": {
+        "/request/body/messages/0/role": "system"
+      },
       "passed": true,
       "upstream_exit_code": 0
     },
@@ -2711,7 +2714,7 @@
             "model": "string-model",
             "messages": [
               {
-                "role": "developer",
+                "role": "system",
                 "content": "sys"
               },
               {
@@ -2817,6 +2820,9 @@
           "response_model": null,
           "raw_stop_reason": "stop"
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/messages/0/role": "system"
       },
       "passed": true,
       "upstream_exit_code": 0
@@ -3166,7 +3172,7 @@
             "model": "kimi-k2",
             "messages": [
               {
-                "role": "developer",
+                "role": "system",
                 "content": "base prompt"
               },
               {
@@ -3191,7 +3197,7 @@
                 ]
               },
               {
-                "role": "developer",
+                "role": "system",
                 "content": "updated guidance"
               },
               {
@@ -3354,6 +3360,11 @@
           "response_model": null,
           "raw_stop_reason": "stop"
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/messages/0/role": "system",
+        "/request/body/messages/2/role": "system",
+        "/request/body/messages/3/role": "system"
       },
       "passed": true,
       "upstream_exit_code": 0
@@ -3714,7 +3725,7 @@
             "model": "anthropic/claude-sonnet-4.5",
             "messages": [
               {
-                "role": "developer",
+                "role": "system",
                 "content": [
                   {
                     "type": "text",
@@ -3987,6 +3998,9 @@
           "response_model": "anthropic/claude-4.5-sonnet-20250929",
           "raw_stop_reason": "stop"
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/messages/0/role": "system"
       },
       "passed": true,
       "upstream_exit_code": 0
@@ -4460,7 +4474,7 @@
             "model": "test-model",
             "messages": [
               {
-                "role": "developer",
+                "role": "system",
                 "content": "Be concise."
               },
               {
@@ -4780,6 +4794,9 @@
           "response_model": null,
           "raw_stop_reason": "stop"
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/messages/0/role": "system"
       },
       "passed": true,
       "upstream_exit_code": 0

@@ -169,10 +169,10 @@ def detect_compat(provider: str, base_url: str, model_id: str) -> dict[str, Any]
         or is_ant_ling
         or is_zai
     )
-    developer_role_model = is_openrouter and model_id.startswith(("anthropic/", "openai/"))
+    is_openai = provider == "openai" or urlsplit(base_url).hostname == "api.openai.com"
     return {
         "supportsStore": not non_standard,
-        "supportsDeveloperRole": developer_role_model or (not non_standard and not is_openrouter),
+        "supportsDeveloperRole": is_openai,
         "supportsReasoningEffort": not (
             is_grok
             or is_zai

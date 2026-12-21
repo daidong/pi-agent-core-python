@@ -7,6 +7,7 @@ from ..provider import ModelRequest
 from ..messages import Message, ToolDeclaration, now
 from ..models import ModelInfo
 from typing import Any
+from urllib.parse import urlsplit
 import base64
 import json
 from copy import deepcopy
@@ -177,6 +178,12 @@ class OpenAIProvider(RemoteProvider):
             for t in tools
         ]
 
+    def _official_endpoint(self) -> bool:
+        host = urlsplit(self.base_url).hostname
+        return (self.name == "openai-codex" and host == "chatgpt.com") or (
+            self.name == "openai" and host == "api.openai.com"
+        )
+
     def _input(
         self,
         request: ModelRequest,
@@ -187,8 +194,8 @@ class OpenAIProvider(RemoteProvider):
         include_system: bool,
         strict: bool | None,
         configuration_effort: str | None = None,
-    ) -> tuple[list[dict[str, Any]], list[Message]]:
-        """Pi convertResponsesMessages for this provider's model."""
+    ) -> tuple[list[dict[str, Any]], list[Message], str | None]:
+        """Render history and return the initial native Codex effort, if known."""
         mid = compat.get("supportsMidConvoSystemMessages") is True
         transcript = resolve_transcript(transcript, mid)
         allowed = self.name in _TOOL_CALL_PROVIDERS
@@ -216,6 +223,22 @@ class OpenAIProvider(RemoteProvider):
         )
         images_allowed = "image" in model.input
         items: list[dict[str, Any]] = []
+        completed = compat.get("supportsToolCallStatus", self._official_endpoint())
+        baseline: str | None = None
+        previous: str | None = None
+
+        def push_effort(effort: str) -> None:
+            nonlocal baseline, previous
+            if self.name == "openai-codex":
+                # The first known selection belongs on the request, not in the prefix.
+                if previous == effort:
+                    return
+                previous = effort
+                if baseline is None:
+                    baseline = effort
+                    return
+            items.append({"type": "configuration_update", "reasoning": {"effort": effort}})
+
         position = 0
         for source, message in enumerate(transformed):
             leading = source == 0 and isinstance(message, SystemMessage)
@@ -333,6 +356,8 @@ class OpenAIProvider(RemoteProvider):
                                 b.arguments, ensure_ascii=False, separators=(",", ":")
                             ),
                         }
+                        if completed:
+                            item["status"] = "completed"
                         # A different model's item ID would trip reasoning pairing validation.
                         if not (same_api and not same) and item_id.startswith("fc_"):
                             item = {"type": "function_call", "id": item_id, **item}
@@ -342,12 +367,7 @@ class OpenAIProvider(RemoteProvider):
                 if not output:
                     continue
                 if configuration_effort is not None and same and message.provider_thinking_level:
-                    items.append(
-                        {
-                            "type": "configuration_update",
-                            "reasoning": {"effort": message.provider_thinking_level},
-                        }
-                    )
+                    push_effort(message.provider_thinking_level)
                 items += output
             elif isinstance(message, ToolResultMessage):
                 items.append(
@@ -362,10 +382,8 @@ class OpenAIProvider(RemoteProvider):
             if not leading:
                 position += 1
         if configuration_effort is not None:
-            items.append(
-                {"type": "configuration_update", "reasoning": {"effort": configuration_effort}}
-            )
-        return items, transcript
+            push_effort(configuration_effort)
+        return items, transcript, baseline
 
     def _cache_key(self, request: ModelRequest) -> str | None:
         if request.options.get("cache_retention", "short") == "none":
@@ -379,13 +397,16 @@ class OpenAIProvider(RemoteProvider):
         self, request: ModelRequest, model: ModelInfo, chatgpt: bool
     ) -> str | None:
         level = request.options.get("reasoning")
-        if (
-            self.name == "openai-codex"
-            or chatgpt
-            or not model.compat.get("supportsMidConvoEffort")
-            or not level
-            or level == "off"
-        ):
+        if chatgpt or not model.compat.get("supportsMidConvoEffort"):
+            return None
+        if self.name == "openai-codex":
+            if not model.reasoning:
+                return None
+            if level is None:
+                # No explicit choice: do not invent an effort for models without off.
+                return model.thinking_level_map.get("off", "none")
+            return model.provider_effort(level)
+        if not level or level == "off":
             return None
         level = model.clamp_thinking_level(level)
         return model.thinking_level_map.get(level) or level
@@ -398,12 +419,18 @@ class OpenAIProvider(RemoteProvider):
         codex = self.name == "openai-codex"
         strict = None if codex else False
         configuration_effort = self._configuration_effort(request, model, chatgpt_sign_in)
-        items, transcript = self._input(
+        if chatgpt_sign_in:
+            # Direct sign-in has a separate request contract from API keys and Codex.
+            compat = {"supportsToolCallStatus": False, **compat}
+        legacy_instructions = codex and compat.get(
+            "codexUseInstructions", not self._official_endpoint()
+        )
+        items, transcript, baseline = self._input(
             request,
             model,
             source,
             compat,
-            include_system=not codex,
+            include_system=not legacy_instructions,
             strict=strict,
             configuration_effort=configuration_effort,
         )
@@ -438,15 +465,26 @@ class OpenAIProvider(RemoteProvider):
                 )
                 body["max_output_tokens"] = max(limit, _MIN_OUTPUT_TOKENS)
             initial = initial_system_message(transcript)
-            body["instructions"] = (
-                system_message_text(initial) if initial else ""
-            ) or "You are a helpful assistant."
+            prompt = system_message_text(initial) if initial else ""
+            fallback = "You are a helpful assistant."
+            if legacy_instructions:
+                body["instructions"] = prompt or fallback
+            elif not prompt:
+                # Keep Python's implicit prompt, but never inject it twice.
+                role = (
+                    "developer"
+                    if model.reasoning and compat.get("supportsDeveloperRole", True)
+                    else "system"
+                )
+                items.insert(0, {"role": role, "content": fallback})
             body["text"] = deepcopy(options.get("text", {"verbosity": "low"}))
             body["include"] = ["reasoning.encrypted_content"]
             body["tool_choice"] = deepcopy(options.get("tool_choice", "auto"))
             body["parallel_tool_calls"] = options.get("parallel_tool_calls", True)
-            if reasoning is not None:
+            effort = baseline
+            if effort is None and reasoning is not None:
                 effort = level_map.get(reasoning) or reasoning
+            if effort is not None:
                 body["reasoning"] = {
                     "effort": effort,
                     "summary": options.get("reasoning_summary", "auto"),
@@ -478,7 +516,7 @@ class OpenAIProvider(RemoteProvider):
                     body["include"] = ["reasoning.encrypted_content"]
                 elif level_map.get("off", "") is not None:
                     body["reasoning"] = {"effort": level_map.get("off") or "none"}
-        if configuration_effort is not None:
+        if configuration_effort is not None and not codex:
             body.setdefault("reasoning", {})["effort"] = "medium"
         if tools:
             body["tools"] = self._tools(tools, compat, strict)
@@ -530,18 +568,34 @@ class OpenAIProvider(RemoteProvider):
                     for name in ("session-id", "x-client-request-id"):
                         if name not in supplied:
                             headers[name] = cache_key
-        if (
-            self.name == "openai"
-            and request.options.get("session_id")
-            and request.options.get("cache_retention") != "none"
-        ):
-            headers["x-client-request-id"] = request.options["session_id"]
         # Sign in with ChatGPT rejects some request fields that API keys accept.
         chatgpt = (
             self.name == "openai"
             and self.base_url == "https://api.openai.com/v1"
             and not key.startswith("sk-")
         )
+        if (
+            self.name == "openai"
+            and request.options.get("session_id")
+            and request.options.get("cache_retention") != "none"
+        ):
+            host = urlsplit(self.base_url).hostname
+            # Preserve the previous client-only header on unrecognized gateways.
+            default = {"api.openai.com": "openai", "openrouter.ai": "openrouter"}.get(
+                host or "", "openai-nosession"
+            )
+            mode = self.model_info(request).compat.get(
+                "sessionAffinityFormat", "openai-nosession" if chatgpt else default
+            )
+            session = request.options["session_id"]
+            if mode == "openrouter":
+                headers.setdefault("x-session-id", session)
+            elif mode in {"openai", "openai-nosession"}:
+                headers.setdefault("x-client-request-id", session)
+                if mode == "openai":
+                    headers.setdefault("session-id", session)
+            else:
+                raise ConfigurationError("Invalid compat.sessionAffinityFormat")
         headers = apply_identity(headers, self.name, self.base_url, request.options)
         body = await self.payload(request, self.build_request(request, chatgpt))
         if transport == "websocket-cached" and not request.options.get("session_id"):
@@ -724,7 +778,7 @@ class OpenAIProvider(RemoteProvider):
         )
         if link is not None and link.entry is not None and final_response.get("id"):
             model = self.model_info(request)
-            items, _ = self._input(
+            items, _, _ = self._input(
                 request,
                 model,
                 [message],

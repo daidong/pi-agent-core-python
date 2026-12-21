@@ -228,6 +228,10 @@ async def sse_events(chunks: AsyncIterator[bytes]) -> AsyncGenerator[dict[str, A
         yield last
 
 
+class _DefaultSocketAge(int):
+    """Numeric default so an explicit 55 minutes also overrides Codex's shorter age."""
+
+
 class HTTPTransport:
     def __init__(
         self,
@@ -238,7 +242,7 @@ class HTTPTransport:
         retry_base: float = 0.5,
         max_retry_delay: float = 30,
         websocket_idle_ttl: float = 5 * 60,
-        websocket_max_age: float = 55 * 60,
+        websocket_max_age: float = _DefaultSocketAge(55 * 60),
         websocket_cache_size: int = 64,
     ) -> None:
         if type(max_retries) is not int or not 0 <= max_retries <= 10:
@@ -503,9 +507,13 @@ class HTTPTransport:
         now = self._clock()
         state = getattr(entry.socket, "state", None)
         open_ = state is None or getattr(state, "name", "OPEN") == "OPEN"
+        max_age = self.websocket_max_age
+        if entry.codex and isinstance(max_age, _DefaultSocketAge):
+            # Leave room for a long response before the backend's 60-minute cutoff.
+            max_age = 45 * 60
         return (
             open_
-            and now - entry.created < self.websocket_max_age
+            and now - entry.created < max_age
             and now - entry.released < self.websocket_idle_ttl
         )
 
@@ -599,7 +607,9 @@ class HTTPTransport:
                             finally:
                                 await events.aclose()
                             return
-                        entry = CachedSocket(socket, self._clock(), self._clock())
+                        entry = CachedSocket(
+                            socket, self._clock(), self._clock(), codex=link is not None
+                        )
                     await invoke(
                         on_response,
                         {"status": 101, "headers": dict(entry.socket.response.headers.raw_items())},
@@ -710,6 +720,7 @@ class CachedSocket:
     created: float
     released: float
     continuation: dict | None = None
+    codex: bool = False
 
 
 @dataclass
@@ -722,14 +733,15 @@ class WebSocketLink:
 def continued_body(body: dict, state: dict | None) -> dict | None:
     """Pi buildCachedWebSocketRequestBody: send only new input after the last response.
 
-    Valid only when every other field is unchanged and the new input starts with the
-    previous input followed by the previous response's own items.
+    The output cap applies to the new response only. All other settings and the
+    prefix (previous input followed by the response items) must still match.
     """
     if not state or not state.get("response_id"):
         return None
     last = state["body"]
-    if {k: v for k, v in body.items() if k not in {"input", "previous_response_id"}} != {
-        k: v for k, v in last.items() if k not in {"input", "previous_response_id"}
+    excluded = {"input", "previous_response_id", "max_output_tokens"}
+    if {k: v for k, v in body.items() if k not in excluded} != {
+        k: v for k, v in last.items() if k not in excluded
     }:
         return None
     baseline = [*last.get("input", []), *state["items"]]

@@ -10,7 +10,7 @@ An embeddable Python agent core, ported from [Pi](https://github.com/earendil-wo
 For research applications, keep using `pi_python.Agent` and `@tool`. The same package now provides `pi_python.core` for Pi-shaped hooks, events and low-level contracts; both share one engine. See [choosing an entry point and migrating](docs/CORE_AND_RESEARCH.md).
 To build an extension, follow the [plugin development workflow and complete example](docs/PLUGIN_DEVELOPMENT.md).
 
-**Upgrading to [0.12.1](docs/releases/0.12.1.md)?** Check Codex output limits, tool declarations and OpenRouter error handling. The Agent API and history formats are unchanged from 0.12.0. If upgrading from an earlier series, first review the [0.12.0 migration notes](docs/releases/0.12.0.md) for timing fields, history schemas and provider settings.
+**Upgrading to [0.13.0](https://github.com/daidong/pi-agent-core-python/blob/v0.13.0/docs/releases/0.13.0.md)?** The catalog adds 16 entries and keeps all previous IDs. Check Codex request replay, session headers, gateway roles and cost estimates. The Agent API and history formats are unchanged from 0.12.1. For older installations, also see the [0.12.1 request changes](docs/releases/0.12.1.md) and [0.12.0 migration notes](docs/releases/0.12.0.md).
 
 ## Install
 

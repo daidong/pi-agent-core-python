@@ -6,6 +6,18 @@
 
 **本地跟进 Pi v1.5.2 的请求迁移**：Chat Completions 在当前无工具时默认省略 `tools`。若旧网关要求工具历史后附 `tools: []`，请在向 Agent 传入模型前设置 `model.compat["requiresToolsWithToolHistory"] = True`。无工具历史时不会因此发送空数组。Anthropic 的初始和动态工具声明保留根 `$defs`、`definitions`；使用逐消息 effort 的模型将顶层默认值改为 `low`，消息级仍使用实际请求的强度。相应更新代理白名单和请求快照。
 
+## 从 0.12.1 升级：模型与请求兼容性
+
+无需迁移消息或事件。若应用校验请求、使用 `on_payload` 或按估算价格限制预算，请核对以下变化。`compat` 是模型兼容设置，不是 Agent 的 `options`。可在创建 Agent 前修改目录副本，再用 `catalog.register(model, replace=True)` 写回自己的目录，按名称调用。显式传入 `ModelInfo` 时其 `base_url` 优先，使用网关时也要指定正确的地址。
+
+- **Codex**：在 `chatgpt.com` 上，初始系统提示改为输入中的 `developer` 消息，工具声明可能排在它之前。无系统提示时仍使用 `You are a helpful assistant.`。自定义网关默认仍用顶层 `instructions`；`model.compat["codexUseInstructions"]` 可显式指定旧格式（`True`）或新格式（`False`）。
+- **推理强度**：支持 `supportsMidConvoEffort` 的 Codex 模型以同模型历史中首次记录的原生强度为基准，只在变化时插入 `configuration_update`。忽略旧历史缺失的强度，不从其他模型猜测。没有记录时以当前值为基准。对不支持关闭推理的模型，未指定时不强发 `none`，显式 `off` 按目录调整为可用等级，例如 GPT-6.2 Sol 的 `low`，可能影响耗时与费用。设 `supportsMidConvoEffort=False` 可恢复逐请求的旧行为。普通 OpenAI API 仍使用自己的 medium 基准。
+- **工具重放**：官方 Codex 和 OpenAI API 的 `function_call` 增加 `status: completed`，表示模型已完成调用指令，不表示工具执行成功。自定义网关、直接 ChatGPT 登录和 DeepSeek 默认不加。可用 `model.compat["supportsToolCallStatus"]` 覆盖。
+- **Responses 会话头**：显式 `session_id` 在 OpenAI API 发送 `session-id` 和 `x-client-request-id`，在 `openrouter.ai` 只发送 `x-session-id`，其他网关及直接 ChatGPT 登录默认仅发送 `x-client-request-id`。通过 `model.compat["sessionAffinityFormat"]` 分别选择 `openai`、`openrouter` 或 `openai-nosession`。显式请求头优先，`None` 可移除；`cache_retention="none"` 不自动添加。Codex 的自动标识规则不变。
+- **Chat Completions**：推理模型仅在 Provider 名为 `openai` 或主机为 `api.openai.com` 时默认使用 `developer`，其他服务改用 `system`。恢复旧角色可设置 `model.compat["supportsDeveloperRole"] = True`。
+- **Anthropic**：OAuth 默认继续映射工具名（例如 `bash` → `Bash`）。通过 `options={"claude_code_tool_names": False}` 在声明、重放和接收调用时保留原大小写。Sonnet 5 不再发送 `temperature`。工具执行校验不变。
+- **估算**：`gpt-daybreak-blue-latest` 基础输入/输出费率由每百万 token 4/20 美元改为 5/30 美元，缓存读/写由 0.4/5 改为 0.5/6.25。复现实验时应保留当时的价格快照。
+
 ## 选择性跟进 Pi v1.10.0：应用升级检查
 
 - Codex 仅在显式设置 `options["max_tokens"]` 时发送 `max_output_tokens`。按上下文剩余空间收紧，普通请求最低为 16，可能早于旧版截断。旧网关不支持此字段时，可在传入模型前设置 `model.compat["supportsMaxOutputTokens"] = False`；这样普通请求不会发送上限。MCP Sampling 不允许上调或省略预算，见[宿主策略](MCP_INTERACTION.md#模型转换与授权)。
@@ -109,7 +121,7 @@ Claude 模型若支持 `supportsMidConvoEffort`，在开启推理时使用历史
 
 OpenAI 将 `thinking_level` 映射到 reasoning effort。`options` 支持 `max_tokens`、`reasoning_summary`、`temperature`、`top_p`、`tool_choice`、`parallel_tool_calls`、`metadata`、`service_tier`、`text`、`headers`；Claude 另支持 `thinking_budgets`、`thinking_display`、`interleaved_thinking`、`top_k`、`stop_sequences`，以及直接覆盖的 `thinking` 和 `output_config`。与上游一致，Claude 只转发 `metadata.user_id`，字符串形式的 `tool_choice` 写成 `{"type": ...}`；推理开启、模型不支持或使用强度标记时不发送 `temperature`。具体模型允许哪些参数由服务端决定。
 
-Claude 使用 SSE。OpenAI/Codex 支持 `sse`、`websocket`、`websocket-cached` 和 `auto`。`websocket-cached` 要求应用显式提供 `session_id`；与上游一致，`auto` 在有显式 `session_id` 时也复用连接。Agent 自动管理的缓存标识不会启用上述行为。`cache_retention="none"` 时每次请求使用一次性连接。连接按端点、会话和请求头隔离，同一连接串行使用；空闲 5 分钟或建立满 55 分钟后不再复用，已被服务端关闭的连接也会重建，而不是在旧连接上失败。时限可用 `HTTPTransport(websocket_idle_ttl=..., websocket_max_age=...)` 调整。
+Claude 使用 SSE。OpenAI/Codex 支持 `sse`、`websocket`、`websocket-cached` 和 `auto`。`websocket-cached` 要求应用显式提供 `session_id`；与上游一致，`auto` 在有显式 `session_id` 时也复用连接。Agent 自动管理的缓存标识不会启用上述行为。`cache_retention="none"` 时每次请求使用一次性连接。连接按端点、会话和请求头隔离，同一连接串行使用；默认空闲 5 分钟或达到最大连接年龄（Codex 45 分钟，普通 OpenAI 55 分钟）后不再复用，已被服务端关闭的连接也会重建，而不是在旧连接上失败。时限可用 `HTTPTransport(websocket_idle_ttl=..., websocket_max_age=...)` 调整。
 
 每次 WebSocket 请求及归还连接时清扫过期的空闲连接。默认最多保留 64 条空闲连接，超限时先关闭最早归还的连接；可用 `HTTPTransport(websocket_cache_size=...)` 调整，设为 `0` 则不保留连接。会话锁在最后一个运行或等待中的请求退出后移除。清扫由请求触发，没有后台定时器。结束后调用 `await provider.aclose()`；共享 transport 由应用管理生命周期。
 
@@ -117,7 +129,7 @@ Claude 使用 SSE。OpenAI/Codex 支持 `sse`、`websocket`、`websocket-cached`
 
 Responses、Messages 和 Chat Completions 的流内错误会在 `ProviderProtocolError` 中保留错误类型、代码和消息，让恢复逻辑识别上下文超限、暂时过载和额度耗尽。HTTP 和流内错误共用凭据脱敏规则，错误详情最多保留 4,000 个字符。
 
-Codex 复用连接时采用上游的增量请求：如果本次请求除输入外完全相同，且输入以上次输入加上次回答开头，只发送新增部分和 `previous_response_id`。任何其他情况都发送完整上下文。服务端回复找不到上一回答（`previous_response_not_found`）或连接数已满（`websocket_connection_limit_reached`）且尚未输出内容时，换新连接以完整上下文重试一次；此时服务端尚未生成内容，不会重复计费。`auto` 只在握手失败、请求尚未发出时回退 SSE；请求发出后的断线不重发，这比上游保守。Python 的 WebSocket 帧不带 `stream` 字段，上游会带；0.3 和 0.4 的实际 Codex 联调均不需要它。直接调用 OpenAI API 的 WebSocket 是本库扩展，上游没有对应路径，因此仍发送完整上下文。
+Codex 复用连接时采用上游的增量请求：如果本次请求除输入和 `max_output_tokens` 外完全相同（新上限仍按本次请求发送），且输入以上次输入加上次回答开头，只发送新增部分和 `previous_response_id`。任何其他情况都发送完整上下文。服务端回复找不到上一回答（`previous_response_not_found`）或连接数已满（`websocket_connection_limit_reached`）且尚未输出内容时，换新连接以完整上下文重试一次；此时服务端尚未生成内容，不会重复计费。`auto` 只在握手失败、请求尚未发出时回退 SSE；请求发出后的断线不重发，这比上游保守。Python 的 WebSocket 帧不带 `stream` 字段，上游会带；0.3 和 0.4 的实际 Codex 联调均不需要它。直接调用 OpenAI API 的 WebSocket 是本库扩展，上游没有对应路径，因此仍发送完整上下文。
 
 `HTTPTransport(max_retries=2, retry_base=0.5, max_retry_delay=30)` 只重试服务器明确返回的 429/500/502/503/504。最多额外两次；遵守 `Retry-After`，超过等待上限就返回错误，不提前重试。等待支持取消。已开始流式输出、发送后连接中断、鉴权失败及工具执行均不自动重试。OAuth 换令牌请求不采用这套重试。Business 工作区用量限制即使返回 HTTP 429 也不重试。OAuth 刷新开始后，调用方取消会等待刷新和持久化完成；网络刷新单独限时 15 秒，应用的持久化回调必须能结束。写回失败保留 dirty 状态，下次调用先重试写回。
 
@@ -196,9 +208,9 @@ custom = ModelInfo("my-model", "openai", "openai-responses", "Mine",
 agent = Agent(provider=provider, model=custom)
 ```
 
-随包提供 68 条记录：Claude 17、OpenAI 42、Codex 7、DeepSeek 2。记录含上下文和输出上限、输入模态、推理等级映射、缓存、基础价格和兼容信息。Provider 用它选择 Claude 推理模式、映射 effort，并提前拒绝已知模型超输出上限或不支持的图片。上下文 token 数仍由服务端检查，没有本地 tokenizer 或自动压缩。真实 Provider 遇到表中没有的模型名会报 `ConfigurationError`，不会套用默认值：可以直接 `Agent(model=ModelInfo(...))`，也可以 `catalog.register(...)` 后把 catalog 传给 Provider；读写均复制数据。
+随包提供 84 条记录：Claude 18、OpenAI 53、Codex 11、DeepSeek 2。记录含上下文和输出上限、输入模态、推理等级映射、缓存、基础价格和兼容信息。Provider 用它选择 Claude 推理模式、映射 effort，并提前拒绝已知模型超输出上限或不支持的图片。上下文 token 数仍由服务端检查，没有本地 tokenizer 或自动压缩。真实 Provider 遇到表中没有的模型名会报 `ConfigurationError`，不会套用默认值：可以直接 `Agent(model=ModelInfo(...))`，也可以 `catalog.register(...)` 后把 catalog 传给 Provider；读写均复制数据。
 
-Claude/OpenAI/Codex 模型表来自 `@earendil-works/pi-ai@1.4.0` 发布包，保留两条 Python DeepSeek Responses 覆盖记录。Codex 不再内置 `gpt-5.5` 和 `gpt-5.3-codex-spark`；应用需选择受支持的模型（例如 `gpt-6.1-sol`）或自行提供核实过的 `ModelInfo`。**不是固定 Git 提交的一部分，也不保证实时可用或代表账号权限**。来源、采集日期及摘要随 JSON 保存。`estimate_cost(usage)` 只用快照基础费率估算美元，不包括阶梯、时段、服务等级或订阅计费。兼容信息是模型元数据，不表示本库实现了其中所有供应商专有功能。
+以 `@earendil-works/pi-ai@1.4.0` 快照为基线，选择性合并 `1.10.0`：新增 16 条聊天模型记录，包括 Claude Fable 5.2，以及 OpenAI 和 Codex 各自的 GPT-6.1 Terra、6.2 Astra、6.2 Sol、6.3 Astra。保留所有 0.12.1 的模型 ID、旧 GPT 动态工具标记和两条 Python DeepSeek Responses 覆盖记录。Codex 不再内置 `gpt-5.5` 和 `gpt-5.3-codex-spark`；应用需选择受支持的模型（例如 `gpt-6.1-sol`）或自行提供核实过的 `ModelInfo`。**不是固定 Git 提交的一部分，也不保证实时可用或代表账号权限**。来源、采集日期及摘要随 JSON 保存。`estimate_cost(usage)` 只用快照基础费率估算美元，不包括阶梯、时段、服务等级或订阅计费。兼容信息是模型元数据，不表示本库实现了其中所有供应商专有功能。
 
 DeepSeek 使用官方当前文档中的无状态 Responses 接口。它把系统消息放入 `instructions`，映射 `none/low/high/max` effort，并支持 reasoning_text 流和重放。这是针对 [DeepSeek Responses 文档](https://api-docs.deepseek.com/guides/responses_api/) 的新增适配；固定 Pi 快照为 DeepSeek 配置的是 Chat Completions，不能把此适配说成与该上游路径逐项相同。
 
