@@ -18,6 +18,19 @@ uv run python scripts/linux_verify.py
 
 `pi/` 与安装依赖由重建脚本生成并被 Git 忽略。锁文件摘要保存在 `lock-manifest.json`。上游 MIT 版权保存在根目录 LICENSE 和 NOTICE，也包含在 wheel 中。生成目录的归档不表示整个上游应用被移植。
 
+## Pi v1.10.0 请求字段复现
+
+保留原始 v1.4.0 输出和 v1.5.2 effort 对照。`provider-1.10-probe.mjs` 用官方发布包处理同一批具名输入，在 `onPayload` 截获请求并停止，不发送网络请求。`scripts/provider_conformance.py` 只在记录的字段路径上使用新的观测值，其余内容仍与原参照比较。当前输入覆盖显式 Codex 输出上限以及 Anthropic 初始与动态工具的 `additionalProperties`；`$schema` 另由 Python 回归测试覆盖。
+
+```sh
+tmp=$(mktemp -d)
+npm install --prefix "$tmp" --ignore-scripts @earendil-works/pi-ai@1.10.0
+node reference/provider-1.10-probe.mjs "$tmp/node_modules/@earendil-works/pi-ai" > "$tmp/fields.json"
+diff -u compat/provider-1.10-fields.json "$tmp/fields.json"
+```
+
+发布包 integrity：`sha512-hLqgzg3X5kNHgNAHo38LX/er0U3nDpsoO/bWRpGu79LcHzXv95oN1kuGx3xJBBIOu4TdEWhbZ0os2Bz7DEon8g==`。Node 仅用于开发对照。
+
 ## 比较规则
 
 共享输入位于 `compat/fixtures/`。输入包含脚本模型响应、工具结果、执行模式、钩子与事件触发的排队操作或取消。响应可以先流出文本再失败或等待取消；参照运行器在取消信号已触发时像真实 Provider 一样立即返回 aborted 回答，不记为一次请求。并发完成顺序用事件屏障安排，不依赖短暂 sleep。每个实际输出位于 `compat/results/<fixture>.upstream.json` 和 `.python.json`；`conformance.json` 记录逐项命令、退出码与比较结果。

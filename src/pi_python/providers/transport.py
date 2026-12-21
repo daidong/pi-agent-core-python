@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from typing import TypeVar
 import asyncio
 import codecs
+import io
 import json
 import hashlib
 import time
@@ -162,14 +163,36 @@ async def _acquire(awaitable: Awaitable[T], cancel: CancelToken, release: Callab
         raise
 
 
+async def _sse_lines(chunks: AsyncIterator[bytes]) -> AsyncIterator[str]:
+    # Translate only CR, LF and CRLF, including a CRLF split across reads. Scan each
+    # decoded chunk once and join fragments only when their line is complete.
+    decoder = io.IncrementalNewlineDecoder(codecs.getincrementaldecoder("utf-8")(), True)
+    fragments: list[str] = []
+    iterator = aiter(chunks)
+    while True:
+        chunk = await anext(iterator, None)
+        decoded = decoder.decode(chunk or b"", final=chunk is None)
+        *lines, tail = decoded.split("\n")
+        for line in lines:
+            if fragments:
+                fragments.append(line)
+                line = "".join(fragments)
+                fragments.clear()
+            yield line
+        if tail:
+            fragments.append(tail)
+        if chunk is None:
+            if fragments:
+                yield "".join(fragments)
+            return
+
+
 async def sse_events(chunks: AsyncIterator[bytes]) -> AsyncGenerator[dict[str, Any], None]:
     """SSE framing across UTF-8 chunks, CR/LF variants, multiline data and EOF."""
-    decoder = codecs.getincrementaldecoder("utf-8")()
-    buffer = ""
     data: list[str] = []
     event_name = None
 
-    async def emit() -> dict[str, Any] | None:
+    def emit() -> dict[str, Any] | None:
         nonlocal data, event_name
         if not data:
             event_name = None
@@ -190,38 +213,17 @@ async def sse_events(chunks: AsyncIterator[bytes]) -> AsyncGenerator[dict[str, A
         event_name = None
         return value
 
-    async def lines(final: bool = False) -> AsyncGenerator[dict[str, Any], None]:
-        nonlocal buffer, event_name
-        while True:
-            positions = [p for p in (buffer.find("\n"), buffer.find("\r")) if p >= 0]
-            if not positions:
-                if not final or not buffer:
-                    break
-                line, buffer = buffer, ""
-            else:
-                pos = min(positions)
-                if buffer[pos] == "\r" and pos + 1 == len(buffer) and not final:
-                    break
-                end = pos + 2 if buffer[pos : pos + 2] == "\r\n" else pos + 1
-                line, buffer = buffer[:pos], buffer[end:]
-            if not line:
-                value = await emit()
-                if value is not None:
-                    yield value
-            elif line.startswith("data:"):
-                field = line[5:]
-                data.append(field[1:] if field.startswith(" ") else field)
-            elif line.startswith("event:"):
-                event_name = line[6:].lstrip(" ")
-
-    async for chunk in chunks:
-        buffer += decoder.decode(chunk)
-        async for value in lines():
-            yield value
-    buffer += decoder.decode(b"", final=True)
-    async for value in lines(final=True):
-        yield value
-    last = await emit()
+    async for line in _sse_lines(chunks):
+        if not line:
+            value = emit()
+            if value is not None:
+                yield value
+        elif line.startswith("data:"):
+            field = line[5:]
+            data.append(field[1:] if field.startswith(" ") else field)
+        elif line.startswith("event:"):
+            event_name = line[6:].lstrip(" ")
+    last = emit()
     if last is not None:
         yield last
 

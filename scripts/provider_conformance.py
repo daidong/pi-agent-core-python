@@ -102,6 +102,7 @@ def catalog_for(provider, descriptor):
 async def main():
     verify_sources()
     overlay = json.loads((ROOT / "compat/provider-1.5-fields.json").read_text())
+    selected = json.loads((ROOT / "compat/provider-1.10-fields.json").read_text())["requests"]
     results = []
     for path in sorted((ROOT / "compat/provider-fixtures").glob("*.json")):
         fixture = json.loads(path.read_text())
@@ -254,21 +255,35 @@ async def main():
         expected = (
             json.loads(upstream.stdout) if upstream.returncode == 0 else {"error": upstream.stderr}
         )
-        # Preserve the raw v1.4 observation. Only these two named fields use the
-        # observed v1.5.2 request value; all other fields still compare exactly.
-        comparison = expected
+        # Keep the raw v1.4 observation; use newer captures only at named field paths.
+        comparison = deepcopy(expected)
         newer_fields = {}
         if upstream.returncode == 0 and path.name in overlay["effort"]:
-            comparison = deepcopy(expected)
             effort = overlay["effort"][path.name]
             comparison["request"]["body"]["output_config"]["effort"] = effort
             newer_fields = {"/request/body/output_config/effort": effort}
+        fields = selected.get(path.name, {})
+        if upstream.returncode == 0:
+            for pointer, value in fields.items():
+                if not (
+                    pointer == "/request/body/max_output_tokens"
+                    or pointer.endswith(
+                        ("/input_schema/additionalProperties", "/input_schema/$schema")
+                    )
+                ):
+                    raise ValueError(f"Unexpected v1.10.0 field: {pointer}")
+                parts = pointer.lstrip("/").split("/")
+                target = comparison
+                for key in parts[:-1]:
+                    target = target[int(key)] if isinstance(target, list) else target[key]
+                target[parts[-1]] = value
         # Signatures are opaque JSON; compare exact serialized strings too.
         result = {
             "fixture": path.name,
             "python": actual,
             "upstream": expected,
             **({"v1.5.2_fields": newer_fields} if newer_fields else {}),
+            **({"v1.10.0_fields": fields} if fields else {}),
             "passed": actual == comparison,
             "upstream_exit_code": upstream.returncode,
         }

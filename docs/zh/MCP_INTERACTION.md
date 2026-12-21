@@ -93,7 +93,7 @@ async with connect_stdio(command, args, callbacks=callbacks, server_name="busine
 | 思考块、供应商签名 | 通过下文的宿主状态扩展保留；基础 Sampling 不支持 |
 | 音频、助手图片、自定义消息 | 明确拒绝，不静默删除 |
 | 模型选择 | 宿主的 `model` 决定，可传字符串或 `ModelInfo`；服务端偏好不能覆盖它 |
-| 输出 token 上限 | 取服务端请求、宿主 `max_tokens` 和宿主 options 中上限的最小值 |
+| 输出 token 上限 | 取服务端请求、宿主 `max_tokens` 和宿主 options 中上限的最小值。内置 Codex 若预算低于 16 或 `supportsMaxOutputTokens=False`，发送前拒绝请求，不放宽预算。宿主自定义 `on_payload` 必须保留该限制。 |
 | 温度 | 服务端传入时需要 `allow_temperature=True`；宿主 options 优先 |
 | 供应商专用参数 | 只允许宿主 options 提供；服务端 metadata、停止序列和未知参数拒绝 |
 | 宿主 options 的工具选择 | 与服务端选择冲突时拒绝请求；更细规则放入 authorize |

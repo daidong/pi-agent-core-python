@@ -17,6 +17,8 @@ from pi_python import (
     ModelRequest,
     ToolCall,
     UserMessage,
+    decode_messages,
+    encode_messages,
     tool,
 )
 from pi_python.providers import HTTPTransport, OpenAICompletionsProvider
@@ -303,6 +305,83 @@ async def test_stream_failures_become_error_events(chunks, expected):
         events, message = await run(provider, provider.model("qwen3:8b"))
     assert events[-1].type == "error" and message.stop_reason == "error"
     assert expected in message.error
+
+
+async def test_indexed_reasoning_signatures_survive_history_and_replay():
+    details = [
+        {"type": "reasoning.text", "index": 0, "text": "A"},
+        {"type": "reasoning.text", "index": 0, "signature": "sig0"},
+        {"type": "reasoning.text", "index": 1, "text": "B"},
+        {"type": "reasoning.text", "text": None, "signature": "sig1"},
+        {"type": "reasoning.summary", "index": 2, "summary": "C"},
+        {"type": "reasoning.summary", "index": 3, "summary": "D"},
+        {"type": "reasoning.summary", "index": 3, "summary": "E"},
+        {"type": "reasoning.text", "index": "bad", "signature": "invalid"},
+        {"type": "reasoning.text", "index": 4, "signature": ""},
+    ]
+    chunks = [chunk({"reasoning_details": [d]}) for d in details]
+    client, _ = server((200, [*chunks, *reply()]))
+    async with client:
+        provider = OpenAICompletionsProvider(base_url=LOCAL, transport=HTTPTransport(client))
+        model = provider.model("test", reasoning=True)
+        events, message = await run(provider, model)
+    expected = [
+        {**details[0], "signature": "sig0"},
+        {**details[2], "signature": "sig1"},
+        details[4],
+        {**details[5], "summary": "DE"},
+    ]
+    assert not any(e.type == "thinking_delta" for e in events)
+    assert json.loads(message.content[0].thinking_signature) == expected
+    history = decode_messages(encode_messages([UserMessage("hi"), message, UserMessage("next")]))
+    body = provider.build_request(ModelRequest(history, model=model.id, model_info=model))
+    assert body["messages"][1]["reasoning_details"] == expected
+
+
+@pytest.mark.parametrize(
+    "name, url, delta, native, fails",
+    [
+        ("openrouter", LOCAL, {}, "MALFORMED_RESPONSE", True),
+        ("custom", "https://openrouter.ai/api/v1", {"reasoning": "h"}, "malformed_response", True),
+        ("openrouter", LOCAL, {"content": "  "}, "MALFORMED_RESPONSE", True),
+        ("openrouter", LOCAL, {"content": "ok"}, "MALFORMED_RESPONSE", False),
+        ("openrouter", LOCAL, {}, "STOP", False),
+        ("custom", "https://openrouter.ai.example.test", {}, "MALFORMED_RESPONSE", False),
+        (
+            "openrouter",
+            LOCAL,
+            {"tool_calls": [{"function": {"name": "ping"}}]},
+            "MALFORMED_RESPONSE",
+            False,
+        ),
+    ],
+)
+async def test_only_openrouter_malformed_empty_stop_fails(name, url, delta, native, fails):
+    first = chunk(delta)
+    first["choices"][0]["native_finish_reason"] = native
+    client, requests = server((200, [first, chunk({}, "stop")]))
+    async with client:
+        provider = OpenAICompletionsProvider(
+            base_url=url, name=name, transport=HTTPTransport(client)
+        )
+        events, message = await run(provider, provider.model("test"))
+    assert len(requests) == 1
+    assert events[-1].type == ("error" if fails else "done")
+    if fails:
+        assert "MALFORMED_RESPONSE" in message.error
+
+
+async def test_openrouter_malformed_stop_fails_agent_without_retry():
+    final = chunk({}, "stop")
+    final["choices"][0]["native_finish_reason"] = "MALFORMED_RESPONSE"
+    client, requests = server((200, [final]))
+    async with client:
+        provider = OpenAICompletionsProvider(
+            base_url=LOCAL, name="openrouter", transport=HTTPTransport(client)
+        )
+        result = await Agent(provider=provider, model=provider.model("test")).prompt("hi")
+    assert result.status == "failed" and result.messages[-1].stop_reason == "error"
+    assert len(requests) == 1
 
 
 async def test_tool_call_without_id_or_arguments():

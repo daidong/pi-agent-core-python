@@ -6,6 +6,13 @@
 
 **本地跟进 Pi v1.5.2 的请求迁移**：Chat Completions 在当前无工具时默认省略 `tools`。若旧网关要求工具历史后附 `tools: []`，请在向 Agent 传入模型前设置 `model.compat["requiresToolsWithToolHistory"] = True`。无工具历史时不会因此发送空数组。Anthropic 的初始和动态工具声明保留根 `$defs`、`definitions`；使用逐消息 effort 的模型将顶层默认值改为 `low`，消息级仍使用实际请求的强度。相应更新代理白名单和请求快照。
 
+## 选择性跟进 Pi v1.10.0：应用升级检查
+
+- Codex 仅在显式设置 `options["max_tokens"]` 时发送 `max_output_tokens`。按上下文剩余空间收紧，普通请求最低为 16，可能早于旧版截断。旧网关不支持此字段时，可在传入模型前设置 `model.compat["supportsMaxOutputTokens"] = False`；这样普通请求不会发送上限。MCP Sampling 不允许上调或省略预算，见[宿主策略](MCP_INTERACTION.md#模型转换与授权)。
+- Anthropic 初始和动态工具声明还会保留根 `additionalProperties` 和 `$schema`。请更新请求快照及代理白名单。执行端仍严格校验参数。
+- Chat Completions 将单独到达的推理签名保存在原有 `thinking_signature` 中，不再合并不同索引的推理条目。无需迁移历史；旧响应中已经丢失的签名无法恢复。
+- 仅在 OpenRouter（供应商名 `openrouter` 或主机名 `openrouter.ai`）报告 `MALFORMED_RESPONSE` 且 `stop` 回答没有非空正文或工具调用时，将该空回答视为失败。仅有推理内容也算空回答。应用应处理失败状态；库没有为此增加自动重试。
+
 ## 安装和 API key
 
 ```bash

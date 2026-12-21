@@ -584,7 +584,8 @@
                   },
                   "required": [
                     "a"
-                  ]
+                  ],
+                  "additionalProperties": false
                 }
               }
             ],
@@ -721,6 +722,9 @@
           }
         }
       },
+      "v1.10.0_fields": {
+        "/request/body/tools/0/input_schema/additionalProperties": false
+      },
       "passed": true,
       "upstream_exit_code": 0
     },
@@ -802,7 +806,8 @@
                   },
                   "required": [
                     "a"
-                  ]
+                  ],
+                  "additionalProperties": false
                 }
               }
             ],
@@ -909,6 +914,9 @@
             "anthropic-dangerous-direct-browser-access": "true"
           }
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/tools/0/input_schema/additionalProperties": false
       },
       "passed": true,
       "upstream_exit_code": 0
@@ -1469,6 +1477,7 @@
             ],
             "stream": true,
             "store": false,
+            "max_output_tokens": 512,
             "instructions": "Be concise.",
             "text": {
               "verbosity": "low"
@@ -1611,6 +1620,9 @@
             "openai-beta": "responses=experimental"
           }
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/max_output_tokens": 512
       },
       "passed": true,
       "upstream_exit_code": 0
@@ -8938,7 +8950,8 @@
                 "input_schema": {
                   "type": "object",
                   "properties": {},
-                  "required": []
+                  "required": [],
+                  "additionalProperties": false
                 },
                 "cache_control": {
                   "type": "ephemeral",
@@ -9058,6 +9071,9 @@
           }
         }
       },
+      "v1.10.0_fields": {
+        "/request/body/tools/0/input_schema/additionalProperties": false
+      },
       "passed": true,
       "upstream_exit_code": 0
     },
@@ -9173,7 +9189,8 @@
                         "input_schema": {
                           "type": "object",
                           "properties": {},
-                          "required": []
+                          "required": [],
+                          "additionalProperties": false
                         }
                       }
                     },
@@ -9208,7 +9225,8 @@
                 "input_schema": {
                   "type": "object",
                   "properties": {},
-                  "required": []
+                  "required": [],
+                  "additionalProperties": false
                 },
                 "cache_control": {
                   "type": "ephemeral"
@@ -9430,6 +9448,10 @@
       "v1.5.2_fields": {
         "/request/body/output_config/effort": "low"
       },
+      "v1.10.0_fields": {
+        "/request/body/messages/5/content/2/tool/definition/input_schema/additionalProperties": false,
+        "/request/body/tools/0/input_schema/additionalProperties": false
+      },
       "passed": true,
       "upstream_exit_code": 0
     },
@@ -9525,7 +9547,8 @@
                         "input_schema": {
                           "type": "object",
                           "properties": {},
-                          "required": []
+                          "required": [],
+                          "additionalProperties": false
                         }
                       }
                     },
@@ -9567,7 +9590,8 @@
                 "input_schema": {
                   "type": "object",
                   "properties": {},
-                  "required": []
+                  "required": [],
+                  "additionalProperties": false
                 }
               },
               {
@@ -9577,7 +9601,8 @@
                 "input_schema": {
                   "type": "object",
                   "properties": {},
-                  "required": []
+                  "required": [],
+                  "additionalProperties": false
                 },
                 "cache_control": {
                   "type": "ephemeral"
@@ -9798,6 +9823,11 @@
       "v1.5.2_fields": {
         "/request/body/output_config/effort": "low"
       },
+      "v1.10.0_fields": {
+        "/request/body/messages/6/content/0/tool/definition/input_schema/additionalProperties": false,
+        "/request/body/tools/0/input_schema/additionalProperties": false,
+        "/request/body/tools/1/input_schema/additionalProperties": false
+      },
       "passed": true,
       "upstream_exit_code": 0
     },
@@ -9867,7 +9897,8 @@
                         "input_schema": {
                           "type": "object",
                           "properties": {},
-                          "required": []
+                          "required": [],
+                          "additionalProperties": false
                         }
                       }
                     }
@@ -9889,7 +9920,8 @@
                 "input_schema": {
                   "type": "object",
                   "properties": {},
-                  "required": []
+                  "required": [],
+                  "additionalProperties": false
                 }
               },
               {
@@ -10036,6 +10068,10 @@
             "anthropic-dangerous-direct-browser-access": "true"
           }
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/messages/2/content/1/tool/definition/input_schema/additionalProperties": false,
+        "/request/body/tools/0/input_schema/additionalProperties": false
       },
       "passed": true,
       "upstream_exit_code": 0
@@ -10326,7 +10362,8 @@
                 "input_schema": {
                   "type": "object",
                   "properties": {},
-                  "required": []
+                  "required": [],
+                  "additionalProperties": false
                 },
                 "cache_control": {
                   "type": "ephemeral"
@@ -10504,6 +10541,9 @@
             "anthropic-dangerous-direct-browser-access": "true"
           }
         }
+      },
+      "v1.10.0_fields": {
+        "/request/body/tools/0/input_schema/additionalProperties": false
       },
       "passed": true,
       "upstream_exit_code": 0

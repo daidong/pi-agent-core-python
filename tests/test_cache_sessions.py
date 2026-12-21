@@ -56,6 +56,25 @@ def cache_identity(request):
     return key
 
 
+@pytest.mark.parametrize(
+    "limit, supported, expected",
+    [(None, True, None), (321, True, 321), (8, True, 16), (321, False, None)],
+)
+async def test_codex_explicit_output_limit_on_wire(wire, limit, supported, expected):
+    provider, requests, _ = wire
+    model = provider.catalog.get("openai-codex", "gpt-6.1-sol")
+    if not supported:
+        model.compat["supportsMaxOutputTokens"] = False
+    options = {} if limit is None else {"max_tokens": limit}
+    agent = Agent(provider=provider, model=model, options=options)
+    assert (await agent.prompt("go")).status == "completed"
+    body = json.loads(requests[0].content)
+    if expected is None:
+        assert "max_output_tokens" not in body
+    else:
+        assert body["max_output_tokens"] == expected
+
+
 async def test_default_codex_agent_sends_stable_session_headers(wire):
     provider, requests, _ = wire
     agent = Agent(provider=provider, model="gpt-6.1-sol")

@@ -367,6 +367,22 @@ async def test_sse_framing_unicode_comments_crlf_and_multiline():
     ]
 
 
+@pytest.mark.parametrize("size", [7, 512, 500000])
+async def test_sse_fragmented_long_line_mixed_separators_and_unterminated_eof(size):
+    text = "大" * 65536 + "\u2028tail"
+    payload = ('event: large\rdata: {"text":"' + text + '"}\r\n\rdata: {}\n\ndata: [DONE]').encode()
+
+    async def chunks():
+        for i in range(0, len(payload), size):
+            yield payload[i : i + size]
+
+    assert [v async for v in sse_events(chunks())] == [
+        {"type": "large", "text": text},
+        {},
+        {"type": "transport_done"},
+    ]
+
+
 @pytest.mark.parametrize("data", [b"data: []\n\n", b"data: invalid\n\n"])
 async def test_sse_rejects_invalid_data(data):
     async def chunks():

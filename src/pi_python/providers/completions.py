@@ -15,6 +15,7 @@ import uuid
 from collections.abc import AsyncGenerator
 from copy import deepcopy
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..cancellation import CancelToken
 from ..errors import ConfigurationError, ProviderProtocolError, UnsupportedCapabilityError
@@ -280,6 +281,19 @@ def _is_detail(detail: Any) -> bool:
     return False
 
 
+def _stream_detail(detail: Any) -> dict[str, Any] | None:
+    # Some gateways send the signature in a final delta without any text.
+    if (
+        isinstance(detail, dict)
+        and detail.get("type") == "reasoning.text"
+        and detail.get("text") is None
+        and isinstance(detail.get("signature"), str)
+        and detail["signature"]
+    ):
+        detail = {**detail, "text": ""}
+    return detail if _is_detail(detail) else None
+
+
 def _parse_details(signature: str | None) -> list[dict[str, Any]] | None:
     if not signature:
         return None
@@ -321,14 +335,15 @@ def _assign_from(target: dict[str, Any], source: dict[str, Any], key: str) -> No
 def _append_detail(details: list[dict[str, Any]], detail: dict[str, Any]) -> None:
     """Pi appendOpenAIReasoningDetail: merge streamed text/summary pieces into entries."""
     last = details[-1] if details else None
-    if last is not None and detail["type"] == last["type"] in {
-        "reasoning.text",
-        "reasoning.summary",
-    }:
+    if (
+        last is not None
+        and detail["type"] == last["type"] in {"reasoning.text", "reasoning.summary"}
+        and ("index" not in detail or "index" not in last or detail["index"] == last["index"])
+    ):
         field = "text" if detail["type"] == "reasoning.text" else "summary"
         last[field] += detail[field]
-        if field == "text" and not _truthy(last.get("signature")):
-            _assign_from(last, detail, "signature")
+        if field == "text" and detail.get("signature") and not last.get("signature"):
+            last["signature"] = detail["signature"]
         if last.get("id") is None:
             _assign_from(last, detail, "id")
         if not _truthy(last.get("format")):
@@ -943,6 +958,10 @@ class OpenAICompletionsProvider(RemoteProvider):
         stop = "pending"
         error: str | None = None
         raw_stop: str | None = None
+        is_openrouter = (
+            model.provider == "openrouter" or urlsplit(self.base_url).hostname == "openrouter.ai"
+        )
+        native_stop: str | None = None
         finished = False
         usage = _usage({})
         usage_available = False
@@ -987,6 +1006,10 @@ class OpenAICompletionsProvider(RemoteProvider):
                         usage = _usage(partial)
                 if not isinstance(choice, dict):
                     continue
+                # A trailing finish chunk may omit the native reason from an earlier chunk.
+                native = choice.get("native_finish_reason")
+                if is_openrouter and isinstance(native, str) and native:
+                    native_stop = native
                 if _truthy(choice.get("finish_reason")):
                     raw_stop = str(choice["finish_reason"])
                     stop, message = _stop_reason(choice["finish_reason"])
@@ -1071,8 +1094,9 @@ class OpenAICompletionsProvider(RemoteProvider):
                         yield ModelEvent.toolcall(piece, position)
                 found = delta.get("reasoning_details")
                 if isinstance(found, list):
-                    for detail in found:
-                        if not _is_detail(detail):
+                    for raw_detail in found:
+                        detail = _stream_detail(raw_detail)
+                        if detail is None:
                             continue
                         if thinking is None:
                             thinking, thinking_at = ThinkingContent("", ""), len(content)
@@ -1107,6 +1131,16 @@ class OpenAICompletionsProvider(RemoteProvider):
         cancel.raise_if_cancelled()
         if not finished and not compat["supportsFinishReason"]:
             stop = "tool_use" if any(isinstance(b, ToolCall) for b in content) else "stop"
+        if (
+            stop == "stop"
+            and native_stop is not None
+            and native_stop.lower() == "malformed_response"
+            and not arguments
+            and (text is None or _blank(text.text))
+        ):
+            raise ProviderProtocolError(
+                "OpenRouter returned an empty response (native_finish_reason: MALFORMED_RESPONSE)"
+            )
         if stop == "error":
             raise ProviderProtocolError(error or "Provider returned an error stop reason")
         if (compat["supportsFinishReason"] and not finished) or stop == "pending":

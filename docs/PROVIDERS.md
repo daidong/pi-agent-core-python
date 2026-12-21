@@ -6,6 +6,13 @@
 
 Real model connectors live in `pi_python.providers`, and the run loop keeps using the same `Agent`. Claude uses the Messages API, GPT uses the Responses API, and local models and other OpenAI-compatible services use Chat Completions. Subscription sign-in implements Claude OAuth, direct ChatGPT authorization and Codex authorization. The core loop retains its Pi `v1.0.0` baseline; provider protocol comparisons now use separately pinned `v1.4.0` sources; it is not a complete port of the `pi-mono` applications.
 
+## Migration for selected Pi v1.10.0 changes
+
+- Codex sends `max_output_tokens` only for an explicit `options["max_tokens"]`. The context estimate can reduce the limit; direct requests have a minimum of 16. Responses may now stop earlier. Set `model.compat["supportsMaxOutputTokens"] = False` before passing a model to opt out on legacy gateways. Direct requests then omit the limit. MCP sampling cannot round up or omit its budget; see [host policy](MCP_INTERACTION.md#model-conversion-and-policy).
+- Initial and inline Anthropic tool declarations also retain root `additionalProperties` and `$schema`. Update request snapshots and gateway allowlists. Local argument validation remains strict.
+- Chat Completions preserves signature-only reasoning deltas in the existing `thinking_signature` and keeps distinct indexes separate. No history migration is needed. Lost signatures in old responses cannot be recovered.
+- For OpenRouter (provider `openrouter` or host `openrouter.ai`), an empty `stop` with `native_finish_reason: MALFORMED_RESPONSE` now fails the run. Reasoning alone is not visible output. Nonblank text or a tool call prevents this classification. No new automatic retry is performed.
+
 ## Installation and API keys
 
 ```bash

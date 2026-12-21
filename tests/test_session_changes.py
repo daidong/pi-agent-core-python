@@ -75,7 +75,7 @@ async def test_claude_agent_tool_and_effort_changes_use_native_blocks():
         "definition": {
             "name": "beta",
             "description": "beta tool",
-            "input_schema": {"type": "object", "properties": {}, "required": []},
+            "input_schema": {**SCHEMA, "required": []},
             "eager_input_streaming": True,
         },
     }
@@ -92,6 +92,8 @@ async def test_claude_initial_and_added_tools_keep_referenced_definitions(keywor
         "type": "object",
         "properties": {"size": {"$ref": f"#/{keyword}/Size"}},
         keyword: {"Size": {"type": "integer"}},
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": {"type": "string"},
         "allOf": [{"type": "object"}],
     }
     provider, requests, _, client = remote(
@@ -115,6 +117,7 @@ async def test_claude_initial_and_added_tools_keep_referenced_definitions(keywor
     )
     reference = Path(__file__).resolve().parents[1] / "compat/provider-1.5-fields.json"
     expected = json.loads(reference.read_text())["schemas"][keyword]
+    expected.update({k: schema[k] for k in ("$schema", "additionalProperties")})
     for decl in (body["tools"][0], added):
         assert decl["input_schema"] == expected
 

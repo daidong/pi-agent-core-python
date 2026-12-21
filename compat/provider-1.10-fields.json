@@ -1,0 +1,33 @@
+{
+  "source": "@earendil-works/pi-ai@1.10.0",
+  "requests": {
+    "anthropic-request-replay.json": {
+      "/request/body/tools/0/input_schema/additionalProperties": false
+    },
+    "anthropic-request-tools-image.json": {
+      "/request/body/tools/0/input_schema/additionalProperties": false
+    },
+    "session-anthropic-collapse-budget.json": {
+      "/request/body/tools/0/input_schema/additionalProperties": false
+    },
+    "session-anthropic-native-tools.json": {
+      "/request/body/messages/5/content/2/tool/definition/input_schema/additionalProperties": false,
+      "/request/body/tools/0/input_schema/additionalProperties": false
+    },
+    "session-anthropic-oauth-effort.json": {
+      "/request/body/messages/6/content/0/tool/definition/input_schema/additionalProperties": false,
+      "/request/body/tools/0/input_schema/additionalProperties": false,
+      "/request/body/tools/1/input_schema/additionalProperties": false
+    },
+    "session-anthropic-redefinition.json": {
+      "/request/body/messages/2/content/1/tool/definition/input_schema/additionalProperties": false,
+      "/request/body/tools/0/input_schema/additionalProperties": false
+    },
+    "session-anthropic-thinking-off.json": {
+      "/request/body/tools/0/input_schema/additionalProperties": false
+    },
+    "codex-request-tools-image.json": {
+      "/request/body/max_output_tokens": 512
+    }
+  }
+}

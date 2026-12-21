@@ -2,7 +2,7 @@
 
 [English](README.md) | **中文**
 
-一个可嵌入的 Python agent 核心，移植自 [Pi](https://github.com/earendil-works/pi)（核心循环基线 `v1.0.0`，选择性跟进至 `v1.4.0` 的模型接入与插件行为）。它负责一件事：把对话发给模型，执行模型要求的工具，把结果交回模型，直到得到回答。工具就是普通的 Python 函数；模型可以是 Claude、GPT、DeepSeek，也可以是本机或集群上的开源模型。
+一个可嵌入的 Python agent 核心，移植自 [Pi](https://github.com/earendil-works/pi)（核心循环基线 `v1.0.0`，模型接入与插件基线 `v1.4.0`，另选择性跟进 `v1.5.2` 和 `v1.10.0` 的模型接入修复）。它负责一件事：把对话发给模型，执行模型要求的工具，把结果交回模型，直到得到回答。工具就是普通的 Python 函数；模型可以是 Claude、GPT、DeepSeek，也可以是本机或集群上的开源模型。
 
 PyPI 上的 `pi-agent-core` 是另一个独立项目，移植的是 2026 年初 pi-mono 中的旧版本。本库的核心循环对照 Pi v1.0.0，模型接入与插件规则选择性对照 v1.4.0，与上游的实际运行结果逐组比较；并自带 Claude、OpenAI、DeepSeek 和本地模型的接入，不需要安装任何模型 SDK。
 
@@ -10,7 +10,7 @@ PyPI 上的 `pi-agent-core` 是另一个独立项目，移植的是 2026 年初 
 日常研究继续使用 `pi_python.Agent` 和 `@tool`。同一个包内新增 `pi_python.core`，用于跟随官方的钩子、事件及低层合同；两者共用引擎。见[入口选择与迁移](docs/zh/CORE_AND_RESEARCH.md)。
 需要扩展能力时，按 [插件开发流程与完整示例](docs/zh/PLUGIN_DEVELOPMENT.md) 实现、打包和验证。
 
-**升级到 0.12.0 前**，请阅读[发布与迁移说明](docs/releases/0.12.0.md)：默认耗时字段、历史 schema 和共用 Provider 配置有变化。现有研究应用可以继续使用原来的 `Agent` 入口。精确上游参照见[本轮跟进说明](docs/UPSTREAM_FOLLOWUP.md)。
+**升级到 [0.12.1](docs/releases/0.12.1.md) 前**，请核对 Codex 输出上限、工具声明和 OpenRouter 错误处理。相对 0.12.0，Agent 接口和历史格式不变。从更早系列升级时，请先查看 [0.12.0 迁移说明](docs/releases/0.12.0.md) 中关于耗时字段、历史格式和共用 Provider 配置的变化。
 
 ## 安装
 

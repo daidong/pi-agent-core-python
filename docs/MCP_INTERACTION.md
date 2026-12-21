@@ -108,7 +108,7 @@ semaphore cannot serialize calls made outside the handler.
 | Reasoning blocks and provider signatures | Preserved by the host-state extension below; unsupported in basic sampling |
 | Audio, assistant images, custom messages | Rejected; not silently dropped |
 | Model selection | Fixed by the host's `model` (string or `ModelInfo`); server preferences are advisory and do not override it |
-| Token budget | Lesser of requested `maxTokens`, host `max_tokens`, and host `options["max_tokens"]` if set |
+| Token budget | Minimum of requested `maxTokens`, host `max_tokens`, and host `options["max_tokens"]` if set. Built-in Codex rejects budgets below 16 or `supportsMaxOutputTokens=False` before sending rather than relaxing the cap. Custom host `on_payload` callbacks must preserve it. |
 | Temperature | Server parameter requires `allow_temperature=True`; host options take precedence |
 | Provider-specific options | Host `options` only; server `metadata`, stop sequences and unknown parameters are rejected |
 | Tool choice in host options | A conflicting server choice is denied; use `authorize` for finer policy |

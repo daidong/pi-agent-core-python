@@ -2,7 +2,7 @@
 
 **English** | [中文](README.zh-CN.md)
 
-An embeddable Python agent core, ported from [Pi](https://github.com/earendil-works/pi) (core baseline `v1.0.0`, selected provider/plugin updates through `v1.4.0`). It does one job: send the conversation to a model, run the tools the model asks for, hand the results back, and repeat until the model answers. Tools are plain Python functions; the model can be Claude, GPT, DeepSeek, or an open model running on your own machine or cluster.
+An embeddable Python agent core, ported from [Pi](https://github.com/earendil-works/pi) (core baseline `v1.0.0`, provider/plugin baseline `v1.4.0`, selected provider fixes from `v1.5.2` and `v1.10.0`). It does one job: send the conversation to a model, run the tools the model asks for, hand the results back, and repeat until the model answers. Tools are plain Python functions; the model can be Claude, GPT, DeepSeek, or an open model running on your own machine or cluster.
 
 `pi-agent-core` on PyPI is a separate project that ports an older version from pi-mono (early 2026). This library compares its core loop with Pi v1.0.0 and selected provider/plugin behavior with v1.4.0, compared case by case with the upstream code's actual output, and ships its own connectors for Claude, OpenAI, DeepSeek and local models, with no model SDK required.
 
@@ -10,7 +10,7 @@ An embeddable Python agent core, ported from [Pi](https://github.com/earendil-wo
 For research applications, keep using `pi_python.Agent` and `@tool`. The same package now provides `pi_python.core` for Pi-shaped hooks, events and low-level contracts; both share one engine. See [choosing an entry point and migrating](docs/CORE_AND_RESEARCH.md).
 To build an extension, follow the [plugin development workflow and complete example](docs/PLUGIN_DEVELOPMENT.md).
 
-**Upgrading to 0.12.0?** Read the [release and migration notes](docs/releases/0.12.0.md): default timing fields, history schema versions and shared provider settings change. Existing research applications can keep the root `Agent` API. Exact upstream sources are listed in the [followup notes](docs/UPSTREAM_FOLLOWUP.md).
+**Upgrading to [0.12.1](docs/releases/0.12.1.md)?** Check Codex output limits, tool declarations and OpenRouter error handling. The Agent API and history formats are unchanged from 0.12.0. If upgrading from an earlier series, first review the [0.12.0 migration notes](docs/releases/0.12.0.md) for timing fields, history schemas and provider settings.
 
 ## Install
 

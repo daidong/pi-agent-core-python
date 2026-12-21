@@ -221,6 +221,7 @@ class SamplingHandler:
 
     async def _sample(self, context: MCPRequestContext, params: Any, cancel: CancelToken) -> Any:
         from .messages import ImageContent
+        from .providers.openai import OpenAICodexProvider, _MIN_OUTPUT_TOKENS
 
         data = params.model_dump(by_alias=True, exclude_none=True)
         extension = (data.get("_meta") or {}).get(SAMPLING_EXTENSION)
@@ -309,9 +310,8 @@ class SamplingHandler:
         if host_mode is not None and choice != host_mode:
             raise PermissionError("Sampling tool choice denied by host")
         request.options = {**request.options, **deepcopy(dict(profile.options))}
-        request.options["max_tokens"] = min(
-            tokens, self.max_tokens, profile.options.get("max_tokens", self.max_tokens)
-        )
+        budget = min(tokens, self.max_tokens, profile.options.get("max_tokens", self.max_tokens))
+        request.options["max_tokens"] = budget
         if request.tools:
             if profile.tool_choice_format == "anthropic":
                 request.options["tool_choice"] = {
@@ -328,6 +328,18 @@ class SamplingHandler:
         async with asyncio.timeout(self.timeout):
             if self.prepare:
                 await self.prepare(context, profile_name, request)
+            if isinstance(self.provider, OpenAICodexProvider):
+                # Unlike a direct request, a sampling budget cannot be rounded up or omitted.
+                limit = request.options.get("max_tokens")
+                if type(limit) is not int or not _MIN_OUTPUT_TOKENS <= limit <= budget:
+                    raise UnsupportedCapabilityError(
+                        f"Codex sampling requires at least {_MIN_OUTPUT_TOKENS} tokens within budget"
+                    )
+                model = self.provider.model_info(request)
+                if not model.compat.get("supportsMaxOutputTokens", True):
+                    raise UnsupportedCapabilityError(
+                        "Codex model cannot enforce the sampling budget"
+                    )
             if request.options.get("transport", "sse") != "sse":
                 raise UnsupportedCapabilityError(
                     "Sampling profiles currently support Provider SSE transport only"

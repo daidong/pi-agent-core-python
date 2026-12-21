@@ -94,6 +94,42 @@ async def complete(proxy, request, cancel=None):
     return events[-1].message
 
 
+@pytest.mark.parametrize("limit, supported", [(321, True), (8, True), (321, False)])
+async def test_codex_sampling_respects_host_output_budget(limit, supported):
+    import json
+    import httpx
+    from pi_python.providers import HTTPTransport, OpenAICodexProvider
+    from tests.test_cache_sessions import TOKEN, reply
+
+    sent = []
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return reply()
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        host = OpenAICodexProvider(api_key=TOKEN, transport=HTTPTransport(client))
+        model = host.catalog.get(host.name, "gpt-6.1-sol")
+        model.compat["supportsMaxOutputTokens"] = supported
+        session = Session(SamplingHandler(host, model=model, max_tokens=limit))
+        params = types.CreateMessageRequestParams.model_validate(
+            {
+                "messages": [{"role": "user", "content": {"type": "text", "text": "hi"}}],
+                "maxTokens": 1024,
+                "_meta": {
+                    SAMPLING_EXTENSION: {"profile": "default", "conversation": "c", "history": []}
+                },
+            }
+        )
+        if supported and limit >= 16:
+            await session.handler(session.context, params, CancelToken())
+            assert [body["max_output_tokens"] for body in sent] == [limit]
+        else:
+            with pytest.raises(UnsupportedCapabilityError, match="Codex"):
+                await session.handler(session.context, params, CancelToken())
+            assert not sent
+
+
 @pytest.mark.parametrize("incremental", [True, False])
 async def test_identical_full_provider_requests_with_new_and_old_peer(incremental):
     host = Recorder()

@@ -166,7 +166,7 @@ class AnthropicProvider(RemoteProvider):
                         "required": deepcopy(t.input_schema.get("required", [])),
                         **{
                             key: deepcopy(t.input_schema[key])
-                            for key in ("$defs", "definitions")
+                            for key in ("additionalProperties", "$schema", "$defs", "definitions")
                             if key in t.input_schema
                         },
                     },

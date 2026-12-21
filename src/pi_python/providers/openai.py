@@ -41,6 +41,9 @@ from .transport import WebSocketLink, stream_error
 from ..identity import apply_identity
 
 
+_MIN_OUTPUT_TOKENS = 16
+
+
 def _tool_support(compat: dict[str, Any]) -> str:
     if compat.get("supportsMidConvoSystemMessages") and compat.get("supportsAdditionalTools"):
         return "changes"
@@ -428,6 +431,12 @@ class OpenAIProvider(RemoteProvider):
                 reasoning = None
         level_map = model.thinking_level_map
         if codex:
+            # Preserve the old server default when the application did not set a cap.
+            if "max_tokens" in options and compat.get("supportsMaxOutputTokens", True):
+                limit = clamp_max_tokens_to_context(
+                    model.context_window, source, options["max_tokens"]
+                )
+                body["max_output_tokens"] = max(limit, _MIN_OUTPUT_TOKENS)
             initial = initial_system_message(transcript)
             body["instructions"] = (
                 system_message_text(initial) if initial else ""
@@ -458,7 +467,7 @@ class OpenAIProvider(RemoteProvider):
                 model.context_window, source, options.get("max_tokens", model.max_tokens)
             )
             if max_tokens and compat.get("supportsMaxOutputTokens", True) and not chatgpt_sign_in:
-                body["max_output_tokens"] = max(max_tokens, 16)
+                body["max_output_tokens"] = max(max_tokens, _MIN_OUTPUT_TOKENS)
             if model.reasoning:
                 if reasoning is not None or options.get("reasoning_summary"):
                     effort = (level_map.get(reasoning) or reasoning) if reasoning else "medium"
